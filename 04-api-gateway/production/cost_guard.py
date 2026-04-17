@@ -126,3 +126,32 @@ class CostGuard:
 
 # Singleton
 cost_guard = CostGuard(daily_budget_usd=1.0, global_daily_budget_usd=10.0)
+
+
+def check_budget(user_id: str, estimated_cost: float) -> bool:
+    """
+    Exercise helper (Redis-based):
+    - Mỗi user có budget $10/tháng
+    - Track spending trong Redis
+    - Reset đầu tháng
+
+    Lưu ý: Hàm này KHÔNG được dùng trong flow hiện tại, nên không đổi logic chính.
+    """
+    try:
+        import redis
+    except ImportError as exc:
+        raise RuntimeError("redis package is required to use check_budget()") from exc
+
+    from datetime import datetime
+
+    r = redis.Redis()
+    month_key = datetime.now().strftime("%Y-%m")
+    key = f"budget:{user_id}:{month_key}"
+
+    current = float(r.get(key) or 0)
+    if current + estimated_cost > 10:
+        return False
+
+    r.incrbyfloat(key, estimated_cost)
+    r.expire(key, 32 * 24 * 3600)  # 32 days
+    return True

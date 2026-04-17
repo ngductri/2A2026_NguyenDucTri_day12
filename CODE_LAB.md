@@ -175,19 +175,33 @@ cd ../production
 ```
 
 **Nhiệm vụ:** Đọc `Dockerfile` và tìm:
-- Stage 1 làm gì?
-- Stage 2 làm gì?
-- Tại sao image nhỏ hơn?
+- Stage 1 làm gì? -> Stage 1 (builder): Cài build deps (gcc, libpq-dev) và pip install --user tất cả requirements vào /root/.local.
+- Stage 2 làm gì? -> Stage 2 (runtime): Dùng python:3.11-slim, tạo non-root user, copy site-packages từ stage 1 + source code + utils, rồi chạy uvicorn.
+- Tại sao image nhỏ hơn? -> Image nhỏ hơn: Stage 2 chỉ chứa runtime và packages cần chạy, không mang theo build tools/caches của stage 1.
 
 Build và so sánh:
 ```bash
-docker build -t my-agent:advanced .
+docker build -t my-agent:production .
 docker images | grep my-agent
 ```
 
 ###  Exercise 2.4: Docker Compose stack
 
 **Nhiệm vụ:** Đọc `docker-compose.yml` và vẽ architecture diagram.
+
+Client
+  |
+  v
+Nginx (80/443)
+  |
+  v
+Agent (FastAPI) -----> Redis (cache/rate limit)
+      |
+      v
+    Qdrant (vector DB)
+
+All services on internal bridge network.
+
 
 ```bash
 docker compose up
@@ -256,6 +270,7 @@ railway init
 
 4. Set environment variables:
 ```bash
+railway add 
 railway variables set PORT=8000
 railway variables set AGENT_API_KEY=my-secret-key
 ```
@@ -377,7 +392,7 @@ curl http://localhost:8000/token -X POST \
 
 3. Dùng token để gọi API:
 ```bash
-TOKEN="<token_từ_bước_2>"
+TOKEN="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzdHVkZW50Iiwicm9sZSI6InVzZXIiLCJpYXQiOjE3NzY0MjA2MjEsImV4cCI6MTc3NjQyNDIyMX0.CPSWbRWpM0-mOScgNcDudrBa21heNJS8qCN0JaLD1cg"
 curl http://localhost:8000/ask -X POST \
   -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
